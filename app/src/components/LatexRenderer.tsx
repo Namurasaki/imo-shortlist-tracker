@@ -1,10 +1,37 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import katex from 'katex';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 
 interface LatexRendererProps {
   content: string;
   className?: string;
 }
+
+const AOPS_KATEX_MACROS: Record<string, string> = {
+  '\\RR': '\\mathbb{R}',
+  '\\NN': '\\mathbb{N}',
+  '\\ZZ': '\\mathbb{Z}',
+  '\\QQ': '\\mathbb{Q}',
+  '\\CC': '\\mathbb{C}',
+  '\\dg': '^\\circ',
+  '\\degree': '^\\circ',
+  '\\cycsum': '\\sum_{\\text{cyc}}',
+  '\\symsum': '\\sum_{\\text{sym}}',
+  '\\cycprod': '\\prod_{\\text{cyc}}',
+  '\\symprod': '\\prod_{\\text{sym}}',
+  '\\ol': '\\overline{#1}',
+  '\\ul': '\\underline{#1}',
+  '\\wt': '\\widetilde{#1}',
+  '\\wh': '\\widehat{#1}',
+  '\\eps': '\\varepsilon',
+  '\\emp': '\\varnothing',
+  '\\floor': '\\left\\lfloor #1 \\right\\rfloor',
+  '\\ceil': '\\left\\lceil #1 \\right\\rceil',
+  '\\abs': '\\left| #1 \\right|',
+  '\\lcm': '\\operatorname{lcm}',
+  '\\cis': '\\operatorname{cis}',
+  '\\pow': '\\operatorname{Pow}',
+};
 
 /**
  * Custom SVG Diagrams for the two problems in Big Beautiful Shortlist v2.1
@@ -15,8 +42,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
   const isGridPaths = code.includes('miterjoin') || code.includes('(5,-5)');
 
   if (isJapaneseTriangle) {
-    // 2023 C3: n = 6 Japanese triangle with red circles at t = {0, 0, 2, 2, 3, 0}
-    // and ninja path (0,0)->(1,1)->(2,1)->(3,2)->(4,2)->(5,2)
     const redIndices = [0, 0, 2, 2, 3, 0];
     const pathCols = [0, 1, 1, 2, 2, 2];
     const rowStepY = 30;
@@ -40,7 +65,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
           viewBox="0 0 260 220"
           className="overflow-visible text-slate-800 dark:text-slate-200"
         >
-          {/* Ninja path connecting line */}
           <polyline
             points={polylinePoints}
             fill="none"
@@ -49,7 +73,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* Triangle of circles */}
           {Array.from({ length: 6 }).map((_, r) =>
             Array.from({ length: r + 1 }).map((__, c) => {
               const { x, y } = getCoords(r, c);
@@ -69,7 +92,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
               );
             })
           )}
-          {/* Bottom dimension arrow for n = 6 */}
           <line
             x1={35}
             y1={200}
@@ -94,7 +116,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
   }
 
   if (isGridPaths) {
-    // 2023 C6: 5x5 grid partitioned into 5 paths
     const scale = 32;
     const pad = 16;
     const toSvg = (x: number, y: number) => `${pad + x * scale},${pad + -y * scale}`;
@@ -108,7 +129,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
           viewBox={`0 0 ${5 * scale + pad * 2} ${5 * scale + pad * 2}`}
           className="text-slate-900 dark:text-slate-100"
         >
-          {/* Inner thin grid lines */}
           {[1, 2, 3, 4].map((i) => (
             <React.Fragment key={i}>
               <line
@@ -131,7 +151,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
               />
             </React.Fragment>
           ))}
-          {/* Outer border */}
           <rect
             x={pad}
             y={pad}
@@ -141,7 +160,6 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
             stroke="currentColor"
             strokeWidth="3"
           />
-          {/* Thick partition walls from the Asymptote script */}
           <polyline
             points={poly([
               [0, -1],
@@ -198,18 +216,103 @@ const AsyDiagram: React.FC<{ code: string }> = ({ code }) => {
 };
 
 /**
- * Renders inline math and LaTeX prose formatting within a block of text (no block-level lists).
+ * Interactive AoPS-style collapsible [hide=Title]...[/hide] block.
+ */
+const AopsHideBox: React.FC<{ title?: string; body: string }> = ({ title, body }) => {
+  const [open, setOpen] = useState(false);
+  const displayTitle = title?.trim() || 'Click to reveal hidden text';
+
+  return (
+    <div className="my-2.5 rounded-lg border border-slate-300/80 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/50 overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-1.5 px-3 py-2 text-left text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-slate-200/60 dark:hover:bg-slate-700/50 transition-colors"
+      >
+        {open ? (
+          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+        )}
+        <span
+          dangerouslySetInnerHTML={{
+            __html: renderMathAndFormatting(displayTitle),
+          }}
+        />
+      </button>
+      {open && (
+        <div className="px-3.5 py-2.5 border-t border-slate-300/60 dark:border-slate-700/60 bg-white/70 dark:bg-slate-900/50">
+          <LatexRenderer content={body} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+function sanitizeColor(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^["']|["']$/g, '');
+  if (/^#[0-9a-fA-F]{3,8}$/.test(cleaned)) return cleaned;
+  if (/^[a-zA-Z]{2,25}$/.test(cleaned)) return cleaned;
+  if (/^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/.test(cleaned)) return cleaned;
+  return null;
+}
+
+function sanitizeUrl(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^["']|["']$/g, '');
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(cleaned)) return cleaned;
+  return null;
+}
+
+function sanitizeFontSize(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^["']|["']$/g, '');
+  const numMatch = cleaned.match(/^(\d+(?:\.\d+)?)(%|px|em)?$/i);
+  if (!numMatch) return null;
+  const val = parseFloat(numMatch[1]);
+  const unit = (numMatch[2] || '%').toLowerCase();
+  if (unit === '%') {
+    const clamped = Math.min(200, Math.max(70, val));
+    return `${clamped}%`;
+  }
+  if (unit === 'px') {
+    const clamped = Math.min(28, Math.max(10, val));
+    return `${clamped}px`;
+  }
+  if (unit === 'em') {
+    const clamped = Math.min(2, Math.max(0.7, val));
+    return `${clamped}em`;
+  }
+  return null;
+}
+
+/**
+ * Renders inline math, AoPS BBCode, and LaTeX prose formatting within a block of text.
  */
 function renderMathAndFormatting(raw: string): string {
   let text = raw;
 
-  // Normalize align* and eqnarray* into $$ \begin{aligned} ... \end{aligned} $$
+  // Normalize AoPS [tex]...[/tex] and [latex]...[/latex] tags
+  text = text.replace(/\[(?:tex|latex)\]([\s\S]*?)\[\/(?:tex|latex)\]/gi, (_, inner) => {
+    const trimmed = inner.trim();
+    if (trimmed.startsWith('$') || trimmed.startsWith('\\[') || trimmed.startsWith('\\begin{')) {
+      return trimmed;
+    }
+    return `$${trimmed}$`;
+  });
+
+  // Normalize align, align*, eqnarray, eqnarray*, equation, equation*, gather, gather*, multline* into $$ ... $$
   text = text.replace(
-    /\\begin\{(align\*|eqnarray\*)\}([\s\S]*?)\\end\{\1\}/g,
-    (_, _env, inner) => {
-      // eqnarray uses & = & sometimes, normalize if needed
+    /\\begin\{(align\*?|eqnarray\*?|gather\*?|multline\*?)\}([\s\S]*?)\\end\{\1\}/g,
+    (_, env: string, inner: string) => {
+      if (env.startsWith('gather')) {
+        return `$$\\begin{gathered}${inner}\\end{gathered}$$`;
+      }
       return `$$\\begin{aligned}${inner}\\end{aligned}$$`;
     }
+  );
+  text = text.replace(
+    /\\begin\{equation\*?\}([\s\S]*?)\\end\{equation\*?\}/g,
+    (_, inner: string) => `$$${inner}$$`
   );
 
   // Normalize \[ ... \] to $$ ... $$
@@ -218,7 +321,7 @@ function renderMathAndFormatting(raw: string): string {
   // Normalize \( ... \) to $ ... $
   text = text.replace(/\\\(([\s\S]*?)\\\)/g, (_, inner) => `$${inner}$`);
 
-  // Tokenize math blocks so we don't accidentally apply text replacements inside math
+  // Tokenize math blocks so we don't accidentally apply text/BBCode replacements inside math
   const mathBlocks: { display: boolean; math: string }[] = [];
 
   // Extract display math $$ ... $$
@@ -228,11 +331,23 @@ function renderMathAndFormatting(raw: string): string {
     return `@@MATH_BLOCK_${id}@@`;
   });
 
-  // Extract inline math $ ... $
-  text = text.replace(/\$([^\$]+?)\$/g, (_, math) => {
+  // Extract inline math $ ... $ (allowing escaped \$ inside)
+  text = text.replace(/\$((?:\\.|[^\$\\])+?)\$/g, (_, math) => {
     const id = mathBlocks.length;
     mathBlocks.push({ display: false, math: math.trim() });
     return `@@MATH_BLOCK_${id}@@`;
+  });
+
+  // Tokenize [code]...[/code] blocks so their contents aren't formatted
+  const codeBlocks: string[] = [];
+  text = text.replace(/\[code\]([\s\S]*?)\[\/code\]/gi, (_, code) => {
+    const id = codeBlocks.length;
+    const escaped = code
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    codeBlocks.push(escaped);
+    return `@@CODE_BLOCK_${id}@@`;
   });
 
   // Escape raw HTML characters in prose
@@ -246,19 +361,55 @@ function renderMathAndFormatting(raw: string): string {
   text = text.replace(/\\end\{center\}/g, '</div>');
 
   // Handle \href{url}{label}
-  text = text.replace(
-    /\\href\{([^}]+)\}\{([^}]+)\}/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline hover:opacity-80">$2</a>'
-  );
+  text = text.replace(/\\href\{([^}]+)\}\{([^}]+)\}/g, (_, url, label) => {
+    const safeUrl = sanitizeUrl(url);
+    if (!safeUrl) return label;
+    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline hover:opacity-80">${label}</a>`;
+  });
 
-  // Handle nested or simple \textbf, \textit, \emph, \underline, \textsc
-  // Apply twice to support nesting like \textbf{\textit{...}}
+  // Handle AoPS BBCode [url=...]...[/url] and [url]...[/url]
+  text = text.replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi, (_, url, label) => {
+    const safeUrl = sanitizeUrl(url);
+    if (!safeUrl) return label;
+    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline hover:opacity-80">${label}</a>`;
+  });
+  text = text.replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (_, url) => {
+    const safeUrl = sanitizeUrl(url);
+    if (!safeUrl) return url;
+    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline hover:opacity-80">${safeUrl}</a>`;
+  });
+
+  // Handle AoPS BBCode inline formatting (multi-pass to support nested tags like [b][i]...[/i][/b])
+  for (let pass = 0; pass < 3; pass++) {
+    text = text.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '<strong>$1</strong>');
+    text = text.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '<em>$1</em>');
+    text = text.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, '<span class="underline">$1</span>');
+    text = text.replace(/\[s\]([\s\S]*?)\[\/s\]/gi, '<span class="line-through">$1</span>');
+    text = text.replace(/\[center\]([\s\S]*?)\[\/center\]/gi, '<div class="text-center my-2">$1</div>');
+    text = text.replace(/\[color=([^\]]+)\]([\s\S]*?)\[\/color\]/gi, (_, color, inner) => {
+      const safeColor = sanitizeColor(color);
+      return safeColor ? `<span style="color:${safeColor}">${inner}</span>` : inner;
+    });
+    text = text.replace(/\[size=([^\]]+)\]([\s\S]*?)\[\/size\]/gi, (_, size, inner) => {
+      const safeSize = sanitizeFontSize(size);
+      return safeSize ? `<span style="font-size:${safeSize}">${inner}</span>` : inner;
+    });
+    text = text.replace(
+      /\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi,
+      '<span class="px-1 rounded bg-slate-800 text-slate-800 dark:bg-slate-200 dark:text-slate-200 hover:bg-transparent hover:text-inherit transition-colors cursor-pointer" title="Hover to reveal spoiler">$1</span>'
+    );
+  }
+
+  // Handle nested or simple LaTeX text commands (\textbf, \textit, \emph, \underline, \textsc)
   for (let pass = 0; pass < 2; pass++) {
     text = text.replace(/\\textbf\{([^{}]*)\}/g, '<strong>$1</strong>');
     text = text.replace(/\\textit\{([^{}]*)\}/g, '<em>$1</em>');
     text = text.replace(/\\emph\{([^{}]*)\}/g, '<em>$1</em>');
     text = text.replace(/\\underline\{([^{}]*)\}/g, '<span class="underline">$1</span>');
-    text = text.replace(/\\textsc\{([^{}]*)\}/g, '<span class=" uppercase tracking-wider text-xs font-semibold">$1</span>');
+    text = text.replace(
+      /\\textsc\{([^{}]*)\}/g,
+      '<span class="uppercase tracking-wider text-xs font-semibold">$1</span>'
+    );
     text = text.replace(/\\text\{([^{}]*)\}/g, '$1');
   }
 
@@ -288,17 +439,27 @@ function renderMathAndFormatting(raw: string): string {
     .map((p) => p.trim())
     .filter(Boolean);
 
-  const htmlWithPlaceholders =
+  let htmlWithPlaceholders =
     paragraphs.length > 1
-      ? paragraphs.map((p) => `<p class="mb-3 last:mb-0">${p.replace(/\\\\/g, '<br/>')}</p>`).join('')
+      ? paragraphs
+          .map((p) => `<p class="mb-3 last:mb-0">${p.replace(/\\\\/g, '<br/>')}</p>`)
+          .join('')
       : text.replace(/\\\\/g, '<br/>');
+
+  // Restore [code] blocks
+  htmlWithPlaceholders = htmlWithPlaceholders.replace(/@@CODE_BLOCK_(\d+)@@/g, (_, idxStr) => {
+    const code = codeBlocks[Number(idxStr)] ?? '';
+    if (code.includes('\n')) {
+      return `<pre class="my-2 p-2.5 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono overflow-x-auto"><code>${code.trim()}</code></pre>`;
+    }
+    return `<code class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[0.9em]">${code}</code>`;
+  });
 
   // Restore math blocks and render with KaTeX
   return htmlWithPlaceholders.replace(/@@MATH_BLOCK_(\d+)@@/g, (_, idxStr) => {
     const block = mathBlocks[Number(idxStr)];
     if (!block) return '';
     try {
-      // Clean minor LaTeX macros that KaTeX might complain about if any
       const cleanedMath = block.math
         .replace(/\\mbox\{/g, '\\text{')
         .replace(/\\bold\{/g, '\\mathbf{');
@@ -308,6 +469,7 @@ function renderMathAndFormatting(raw: string): string {
         throwOnError: false,
         trust: true,
         strict: false,
+        macros: { ...AOPS_KATEX_MACROS },
       });
     } catch {
       return `<code>${block.math}</code>`;
@@ -316,39 +478,123 @@ function renderMathAndFormatting(raw: string): string {
 }
 
 interface ParsedSegment {
-  type: 'prose' | 'enumerate' | 'itemize' | 'asy';
+  type: 'prose' | 'enumerate' | 'itemize' | 'asy' | 'hide' | 'quote' | 'bb_list';
   content: string;
+  title?: string;
   items?: { label?: string; body: string }[];
   enumStyle?: string;
 }
 
 /**
- * Splits a LaTeX problem statement into prose, enumerate, itemize, and asy segments.
+ * Finds the matching closing tag for a nested block (e.g. [hide]...[/hide] or \begin{itemize}...\end{itemize}).
+ */
+function findMatchingEnd(
+  text: string,
+  startAfterOpen: number,
+  openRegex: RegExp,
+  closeRegex: RegExp
+): { endStart: number; endFinish: number } | null {
+  let depth = 1;
+  let pos = startAfterOpen;
+
+  while (pos < text.length) {
+    openRegex.lastIndex = pos;
+    closeRegex.lastIndex = pos;
+
+    const nextOpen = openRegex.exec(text);
+    const nextClose = closeRegex.exec(text);
+
+    if (!nextClose) return null;
+
+    if (nextOpen && nextOpen.index < nextClose.index) {
+      depth += 1;
+      pos = nextOpen.index + nextOpen[0].length;
+    } else {
+      depth -= 1;
+      if (depth === 0) {
+        return {
+          endStart: nextClose.index,
+          endFinish: nextClose.index + nextClose[0].length,
+        };
+      }
+      pos = nextClose.index + nextClose[0].length;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Splits a LaTeX / AoPS BBCode string into top-level structural segments
+ * (prose, enumerate, itemize, asy, [hide], [quote], [list]).
  */
 function parseSegments(statement: string): ParsedSegment[] {
   const segments: ParsedSegment[] = [];
-  // Match \begin{asy}...\end{asy}, \begin{enumerate}...\end{enumerate}, or \begin{itemize}...\end{itemize}
-  const blockRegex = /\\begin\{(asy|enumerate|itemize)\}(?:\[([^\]]*)\])?([\s\S]*?)\\end\{\1\}/g;
+  const openTokenRegex =
+    /\\begin\{(asy|enumerate|itemize)\}(?:\[([^\]]*)\])?|\[(hide|quote|list)(?:=([^\]]*))?\]/gi;
 
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  let cursor = 0;
 
-  while ((match = blockRegex.exec(statement)) !== null) {
-    if (match.index > lastIndex) {
-      const before = statement.slice(lastIndex, match.index).trim();
+  while (cursor < statement.length) {
+    openTokenRegex.lastIndex = cursor;
+    const match = openTokenRegex.exec(statement);
+
+    if (!match) {
+      const rem = statement.slice(cursor).trim();
+      if (rem) segments.push({ type: 'prose', content: rem });
+      break;
+    }
+
+    const openStart = match.index;
+    const openEnd = match.index + match[0].length;
+
+    const latexEnv = match[1]?.toLowerCase() as 'asy' | 'enumerate' | 'itemize' | undefined;
+    const latexOpt = match[2] || '';
+    const bbTag = match[3]?.toLowerCase() as 'hide' | 'quote' | 'list' | undefined;
+    const bbArg = (match[4] || '').trim().replace(/^["']|["']$/g, '');
+
+    let endBounds: { endStart: number; endFinish: number } | null = null;
+
+    if (latexEnv) {
+      endBounds = findMatchingEnd(
+        statement,
+        openEnd,
+        new RegExp(`\\\\begin\\{${latexEnv}\\}`, 'g'),
+        new RegExp(`\\\\end\\{${latexEnv}\\}`, 'g')
+      );
+    } else if (bbTag) {
+      endBounds = findMatchingEnd(
+        statement,
+        openEnd,
+        new RegExp(`\\[${bbTag}(?:=[^\\]]*)?\\]`, 'gi'),
+        new RegExp(`\\[\\/${bbTag}\\]`, 'gi')
+      );
+    }
+
+    // If unclosed tag, treat the opening token as literal prose and continue
+    if (!endBounds) {
+      const chunk = statement.slice(cursor, openEnd);
+      if (segments.length > 0 && segments[segments.length - 1].type === 'prose') {
+        segments[segments.length - 1].content += chunk;
+      } else if (chunk.trim()) {
+        segments.push({ type: 'prose', content: chunk });
+      }
+      cursor = openEnd;
+      continue;
+    }
+
+    if (openStart > cursor) {
+      const before = statement.slice(cursor, openStart).trim();
       if (before) {
         segments.push({ type: 'prose', content: before });
       }
     }
 
-    const envType = match[1] as 'asy' | 'enumerate' | 'itemize';
-    const optArg = match[2] || '';
-    const innerContent = match[3] || '';
+    const innerContent = statement.slice(openEnd, endBounds.endStart);
 
-    if (envType === 'asy') {
+    if (latexEnv === 'asy') {
       segments.push({ type: 'asy', content: innerContent.trim() });
-    } else {
-      // Parse \item or \item[...] inside the list
+    } else if (latexEnv === 'enumerate' || latexEnv === 'itemize') {
       const itemParts = innerContent.split(/\\item(?=\s|\[)/);
       const parsedItems: { label?: string; body: string }[] = [];
 
@@ -358,7 +604,6 @@ function parseSegments(statement: string): ParsedSegment[] {
         const optMatch = trimmed.match(/^\[([^\]]*)\]\s*([\s\S]*)$/);
         if (optMatch) {
           let customLabel = optMatch[1].trim();
-          // Strip $\bullet$ if it's just a standard bullet
           if (customLabel === '$\\bullet$' || customLabel === '\\bullet') {
             customLabel = '';
           }
@@ -367,28 +612,43 @@ function parseSegments(statement: string): ParsedSegment[] {
             body: optMatch[2].trim(),
           });
         } else {
-          parsedItems.push({
-            body: trimmed,
-          });
+          parsedItems.push({ body: trimmed });
         }
       }
 
       segments.push({
-        type: envType,
+        type: latexEnv,
         content: innerContent,
         items: parsedItems,
-        enumStyle: optArg,
+        enumStyle: latexOpt,
+      });
+    } else if (bbTag === 'hide') {
+      segments.push({
+        type: 'hide',
+        title: bbArg,
+        content: innerContent.trim(),
+      });
+    } else if (bbTag === 'quote') {
+      segments.push({
+        type: 'quote',
+        title: bbArg,
+        content: innerContent.trim(),
+      });
+    } else if (bbTag === 'list') {
+      const itemParts = innerContent.split(/\[\*\]/);
+      const parsedItems = itemParts
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((body) => ({ body }));
+      segments.push({
+        type: 'bb_list',
+        content: innerContent,
+        items: parsedItems,
+        enumStyle: bbArg,
       });
     }
 
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < statement.length) {
-    const rem = statement.slice(lastIndex).trim();
-    if (rem) {
-      segments.push({ type: 'prose', content: rem });
-    }
+    cursor = endBounds.endFinish;
   }
 
   return segments;
@@ -404,11 +664,67 @@ export const LatexRenderer: React.FC<LatexRendererProps> = ({ content, className
           return <AsyDiagram key={idx} code={seg.content} />;
         }
 
+        if (seg.type === 'hide') {
+          return <AopsHideBox key={idx} title={seg.title} body={seg.content} />;
+        }
+
+        if (seg.type === 'quote') {
+          return (
+            <blockquote
+              key={idx}
+              className="my-2.5 pl-3.5 pr-3 py-2 rounded-r-lg border-l-4 border-indigo-400/70 dark:border-indigo-500/70 bg-slate-100/70 dark:bg-slate-800/40"
+            >
+              {seg.title && (
+                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                  {seg.title} wrote:
+                </div>
+              )}
+              <LatexRenderer content={seg.content} />
+            </blockquote>
+          );
+        }
+
+        if (seg.type === 'bb_list' && seg.items) {
+          const isOrdered = Boolean(seg.enumStyle);
+          if (isOrdered) {
+            return (
+              <ol key={idx} className="my-2.5 ml-5 space-y-1.5 list-none">
+                {seg.items.map((item, i) => {
+                  const label =
+                    seg.enumStyle === 'a'
+                      ? `(${String.fromCharCode(97 + i)})`
+                      : seg.enumStyle === 'A'
+                      ? `(${String.fromCharCode(65 + i)})`
+                      : `${i + 1}.`;
+                  return (
+                    <li key={i} className="flex items-baseline gap-2">
+                      <span className="font-semibold text-slate-600 dark:text-slate-400 shrink-0 select-none text-xs">
+                        {label}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <LatexRenderer content={item.body} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            );
+          }
+          return (
+            <ul key={idx} className="my-2.5 ml-5 space-y-1.5 list-disc marker:text-slate-400">
+              {seg.items.map((item, i) => (
+                <li key={i} className="pl-1">
+                  <LatexRenderer content={item.body} />
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
         if (seg.type === 'enumerate' && seg.items) {
           return (
             <ol key={idx} className="my-3 ml-5 space-y-2 list-none">
               {seg.items.map((item, i) => {
-                // Determine label (a), (b) or (i), (ii) or 1., 2.
                 let defaultLabel = `(${String.fromCharCode(97 + i)})`;
                 if (seg.enumStyle?.includes('i') || seg.enumStyle?.includes('roman')) {
                   const romans = ['i', 'ii', 'iii', 'iv', 'v', 'vi'];

@@ -318,7 +318,7 @@ export const ProblemModal: React.FC<ProblemModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 <FileText className="w-4 h-4 text-indigo-500" />
-                Solution Notes / Key Lemma (Supports LaTeX $...$)
+                Solution Notes / Key Lemma (LaTeX &amp; AoPS BBCode)
               </label>
               {notes.trim() && (
                 <button
