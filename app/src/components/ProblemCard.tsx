@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   Bookmark,
@@ -9,6 +9,8 @@ import {
   FileText,
   Edit3,
   Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { GenreCode, Problem, ProblemProgress } from '../types';
 import { LatexRenderer } from './LatexRenderer';
@@ -36,6 +38,7 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
   onQuickToggleBookmark,
   onOpenModal,
 }) => {
+  const [showNotes, setShowNotes] = useState(false);
   const isCompleted = Boolean(progress?.completed);
   const isBookmarked = Boolean(progress?.bookmarked);
   const hasSolution = Boolean(
@@ -164,12 +167,31 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
       {(hasSolution || hasNotes || problem.url) && (
         <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col gap-2">
           {hasNotes && progress?.notes && (
-            <div className="p-3 rounded-xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 text-xs text-slate-700 dark:text-slate-300">
-              <div className="flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400 mb-1">
-                <FileText className="w-3.5 h-3.5" />
-                My Notes / Key Idea:
-              </div>
-              <LatexRenderer content={progress.notes} />
+            <div className="rounded-xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 text-xs text-slate-700 dark:text-slate-300 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowNotes((prev) => !prev)}
+                aria-expanded={showNotes}
+                className="w-full flex items-center justify-between px-3 py-2.5 font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition-colors text-left"
+              >
+                <span className="flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" />
+                  My Notes / Key Idea
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium opacity-80">
+                  {showNotes ? 'Hide' : 'Show'}
+                  {showNotes ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </span>
+              </button>
+              {showNotes && (
+                <div className="px-3 pb-3 pt-1 border-t border-indigo-500/10">
+                  <LatexRenderer content={progress.notes} />
+                </div>
+              )}
             </div>
           )}
 
